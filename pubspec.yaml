@@ -62,6 +62,7 @@ flutter:
     - assets/qr_codes/
     - assets/qr_codes_lokal/
     - assets/qr_codes_morrow_public/
+    - assets/payment/
 
 
 

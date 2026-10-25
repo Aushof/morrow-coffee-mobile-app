@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 void main() {
@@ -1003,12 +1004,6 @@ class _HomeMenuScreenState extends State<HomeMenuScreen> {
               paymentOption('OVO', Icons.account_balance_wallet_outlined),
               paymentOption('DANA', Icons.account_balance_wallet_outlined),
               paymentOption('ShopeePay', Icons.account_balance_wallet_outlined),
-
-              sectionTitle(
-                'Pembayaran di Kasir',
-                'Bayar langsung kepada kasir',
-              ),
-              paymentOption('Tunai di Kasir', Icons.payments_outlined),
             ],
           ),
         ),
@@ -1019,15 +1014,143 @@ class _HomeMenuScreenState extends State<HomeMenuScreen> {
           width: double.infinity,
           child: ElevatedButton(
             onPressed: () {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text('Metode dipilih: $selectedPaymentMethod'),
+              if (selectedPaymentMethod.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Silakan pilih metode pembayaran terlebih dahulu.',
+                    ),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
+                return;
+              }
+
+              final totalHarga = cartItems.entries.fold<int>(
+                0,
+                (total, entry) => total + (entry.key.priceValue * entry.value),
+              );
+
+              if (selectedPaymentMethod.startsWith('Transfer Bank - ')) {
+                final bank = selectedPaymentMethod.replaceFirst(
+                  'Transfer Bank - ',
+                  '',
+                );
+
+                final nomorVA = switch (bank) {
+                  'BCA' => '8801202610000001',
+                  'Mandiri' => '8901202610000002',
+                  'BNI' => '8801202610000003',
+                  'BRI' => '8801202610000004',
+                  _ => '0000000000000000',
+                };
+
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => VirtualAccountPage(
+                      bank: bank,
+                      virtualAccount: nomorVA,
+                      totalHarga: totalHarga,
+                      onPaymentConfirmed: () {
+                        Navigator.of(context).pop();
+
+                        setState(() {
+                          cartItems.clear();
+                          isCheckoutPage = false;
+                          selectedNavigation = 0;
+                        });
+
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Pembayaran Berhasil, menunggu konfirmasi oleh kasir.',
+                              ),
+                              duration: Duration(seconds: 4),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                      },
+                    ),
+                  ),
+                );
+              } else if ([
+                'GoPay',
+                'OVO',
+                'DANA',
+                'ShopeePay',
+              ].contains(selectedPaymentMethod)) {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => EWalletPaymentPage(
+                      metode: selectedPaymentMethod,
+                      totalHarga: totalHarga,
+                      onPaymentConfirmed: () {
+                        Navigator.of(context).pop();
+
+                        setState(() {
+                          cartItems.clear();
+                          isCheckoutPage = false;
+                          selectedNavigation = 0;
+                        });
+
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Pembayaran Berhasil, menunggu konfirmasi oleh kasir.',
+                              ),
+                              duration: Duration(seconds: 4),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                      },
+                    ),
+                  ),
+                );
+              } else if (selectedPaymentMethod == 'QRIS') {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => QRISPaymentPage(
+                      totalHarga: totalHarga,
+                      onPaymentConfirmed: () {
+                        Navigator.of(context).pop();
+
+                        setState(() {
+                          cartItems.clear();
+                          isCheckoutPage = false;
+                          selectedNavigation = 0;
+                        });
+
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Pembayaran Berhasil, menunggu konfirmasi oleh kasir.',
+                              ),
+                              duration: Duration(seconds: 4),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                      },
+                    ),
+                  ),
+                );
+              } else {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text('Metode dipilih: $selectedPaymentMethod'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+              }
             },
+
             style: ElevatedButton.styleFrom(
               backgroundColor: darkBrown,
               foregroundColor: Colors.white,
@@ -1259,6 +1382,732 @@ class ProductCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class VirtualAccountPage extends StatefulWidget {
+  final String bank;
+  final String virtualAccount;
+  final int totalHarga;
+  final VoidCallback onPaymentConfirmed;
+
+  const VirtualAccountPage({
+    super.key,
+    required this.bank,
+    required this.virtualAccount,
+    required this.totalHarga,
+    required this.onPaymentConfirmed,
+  });
+
+  String get totalFormatted => totalHarga.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (match) => '.',
+  );
+
+  @override
+  State<VirtualAccountPage> createState() => _VirtualAccountPageState();
+}
+
+class _VirtualAccountPageState extends State<VirtualAccountPage> {
+  static const int totalDetik = 600;
+  static const int detikUji = 10;
+
+  late int sisaDetik;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    sisaDetik = totalDetik;
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+
+      setState(() {
+        sisaDetik--;
+      });
+
+      if (sisaDetik <= totalDetik - detikUji) {
+        t.cancel();
+        widget.onPaymentConfirmed();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  String get waktuTersisa {
+    final menit = sisaDetik ~/ 60;
+    final detik = sisaDetik % 60;
+    return '${menit.toString().padLeft(2, '0')}:'
+        '${detik.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: cream,
+      appBar: AppBar(
+        backgroundColor: cream,
+        foregroundColor: darkBrown,
+        elevation: 0,
+        title: const Text(
+          'Detail Pembayaran',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Icon(Icons.account_balance, color: darkBrown, size: 48),
+          const SizedBox(height: 12),
+          Text(
+            'Transfer Bank ${widget.bank}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: darkBrown,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Gunakan nomor berikut untuk melanjutkan pesanan.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: mutedBrown, fontSize: 13),
+          ),
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: cardWhite,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'NOMOR VIRTUAL ACCOUNT',
+                  style: TextStyle(
+                    color: mutedBrown,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        widget.virtualAccount,
+                        style: const TextStyle(
+                          color: darkBrown,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Salin nomor',
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: widget.virtualAccount),
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Nomor berhasil disalin'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy, color: darkBrown),
+                    ),
+                  ],
+                ),
+                const Divider(height: 28),
+                const Text(
+                  'TOTAL PEMBAYARAN',
+                  style: TextStyle(
+                    color: mutedBrown,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Rp ${widget.totalFormatted}',
+                  style: const TextStyle(
+                    color: darkBrown,
+                    fontSize: 25,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: darkBrown,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.timer_outlined, color: Colors.white, size: 28),
+                const SizedBox(height: 8),
+                Text(
+                  waktuTersisa,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Selesaikan pembayaran sebelum waktu habis',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Simpan nomor pembayaran untuk referensi pesanan Anda.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: mutedBrown, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class EWalletPaymentPage extends StatefulWidget {
+  final String metode;
+  final int totalHarga;
+  final VoidCallback onPaymentConfirmed;
+
+  const EWalletPaymentPage({
+    super.key,
+    required this.metode,
+    required this.totalHarga,
+    required this.onPaymentConfirmed,
+  });
+
+  @override
+  State<EWalletPaymentPage> createState() => _EWalletPaymentPageState();
+}
+
+class _EWalletPaymentPageState extends State<EWalletPaymentPage> {
+  static const int totalDetik = 600;
+  static const int waktuTampil = 10;
+
+  late final String nomorReferensi;
+  Timer? timer;
+  int sisaDetik = totalDetik;
+
+  String get totalFormatted => widget.totalHarga.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (match) => '.',
+  );
+
+  String get nomorPesanan => 'MC${DateTime.now().year}0001';
+
+  String get logoAsset {
+    switch (widget.metode) {
+      case 'GoPay':
+        return 'assets/payment/gopay.png';
+      case 'OVO':
+        return 'assets/payment/ovo.png';
+      case 'DANA':
+        return 'assets/payment/dana.png';
+      case 'ShopeePay':
+        return 'assets/payment/shopeepay.png';
+      default:
+        return 'assets/payment/gopay.png';
+    }
+  }
+
+  String get waktuTersisa {
+    final menit = sisaDetik ~/ 60;
+    final detik = sisaDetik % 60;
+    return '${menit.toString().padLeft(2, '0')}:'
+        '${detik.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    nomorReferensi = switch (widget.metode) {
+      'GoPay' => 'GP202610260001',
+      'OVO' => 'OV202610260002',
+      'DANA' => 'DN202610260003',
+      'ShopeePay' => 'SP202610260004',
+      _ => 'EW202610260000',
+    };
+
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+
+      setState(() {
+        sisaDetik--;
+      });
+
+      if (sisaDetik <= totalDetik - waktuTampil) {
+        t.cancel();
+        widget.onPaymentConfirmed();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> salinTeks(String teks, String pesan) async {
+    await Clipboard.setData(ClipboardData(text: teks));
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(pesan), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: cream,
+      appBar: AppBar(
+        backgroundColor: cream,
+        foregroundColor: darkBrown,
+        elevation: 0,
+        title: const Text(
+          'Detail Pembayaran',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'MORROW COFFEE',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: mutedBrown,
+              fontSize: 12,
+              letterSpacing: 2,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Kartu metode pembayaran
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: cardWhite,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'METODE PEMBAYARAN',
+                  style: TextStyle(
+                    color: mutedBrown,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Image.asset(
+                        logoAsset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.account_balance_wallet,
+                          color: darkBrown,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        widget.metode,
+                        style: const TextStyle(
+                          color: darkBrown,
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.check_circle, color: Color(0xFF43845A)),
+                  ],
+                ),
+                const Divider(height: 32),
+                const Text(
+                  'TOTAL PEMBAYARAN',
+                  style: TextStyle(
+                    color: mutedBrown,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Rp $totalFormatted',
+                  style: const TextStyle(
+                    color: darkBrown,
+                    fontSize: 27,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // Nomor referensi pembayaran
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: cardWhite,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'NOMOR REFERENSI PEMBAYARAN',
+                  style: TextStyle(
+                    color: mutedBrown,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        nomorReferensi,
+                        style: const TextStyle(
+                          color: darkBrown,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Salin nomor referensi',
+                      onPressed: () => salinTeks(
+                        nomorReferensi,
+                        'Nomor referensi berhasil disalin.',
+                      ),
+                      icon: const Icon(Icons.copy, color: darkBrown),
+                    ),
+                  ],
+                ),
+                const Divider(height: 24),
+                const Text(
+                  'NOMOR PESANAN',
+                  style: TextStyle(
+                    color: mutedBrown,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        nomorPesanan,
+                        style: const TextStyle(
+                          color: darkBrown,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Salin nomor pesanan',
+                      onPressed: () => salinTeks(
+                        nomorPesanan,
+                        'Nomor pesanan berhasil disalin.',
+                      ),
+                      icon: const Icon(Icons.copy, color: darkBrown),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Timer pembayaran
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: darkBrown,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.timer_outlined, color: cream, size: 30),
+                const SizedBox(height: 10),
+                Text(
+                  waktuTersisa,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 34,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Batas waktu pembayaran',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          const Text(
+            'Pastikan metode dan total pembayaran sesuai dengan pesanan Anda.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: mutedBrown, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class QRISPaymentPage extends StatefulWidget {
+  final int totalHarga;
+  final VoidCallback onPaymentConfirmed;
+
+  const QRISPaymentPage({
+    super.key,
+    required this.totalHarga,
+    required this.onPaymentConfirmed,
+  });
+
+  @override
+  State<QRISPaymentPage> createState() => _QRISPaymentPageState();
+}
+
+class _QRISPaymentPageState extends State<QRISPaymentPage> {
+  static const int totalDetik = 600;
+  static const int waktuTampil = 10;
+
+  int sisaDetik = totalDetik;
+  Timer? timer;
+
+  String get totalFormatted => widget.totalHarga.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (match) => '.',
+  );
+
+  String get waktuTersisa {
+    final menit = sisaDetik ~/ 60;
+    final detik = sisaDetik % 60;
+
+    return '${menit.toString().padLeft(2, '0')}:'
+        '${detik.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+
+      setState(() {
+        sisaDetik--;
+      });
+
+      if (sisaDetik <= totalDetik - waktuTampil) {
+        t.cancel();
+        widget.onPaymentConfirmed();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: cream,
+      appBar: AppBar(
+        backgroundColor: cream,
+        foregroundColor: darkBrown,
+        elevation: 0,
+        title: const Text(
+          'Pembayaran QRIS',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'MORROW COFFEE',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: mutedBrown,
+              fontSize: 12,
+              letterSpacing: 2,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: cardWhite,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              children: [
+                const Text(
+                  'SCAN QRIS',
+                  style: TextStyle(
+                    color: darkBrown,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Pindai kode berikut untuk melihat tampilan pembayaran.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: mutedBrown, fontSize: 12),
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Image.asset(
+                    'assets/payment/qris_static.png',
+                    width: 220,
+                    height: 220,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const SizedBox(
+                        width: 220,
+                        height: 220,
+                        child: Center(
+                          child: Text(
+                            'Gambar QR tidak ditemukan.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'TOTAL PEMBAYARAN',
+                  style: TextStyle(
+                    color: mutedBrown,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Rp $totalFormatted',
+                  style: const TextStyle(
+                    color: darkBrown,
+                    fontSize: 27,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: darkBrown,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.timer_outlined, color: cream, size: 30),
+                const SizedBox(height: 10),
+                Text(
+                  waktuTersisa,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 34,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Batas waktu pembayaran',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
             ),
           ),
         ],
