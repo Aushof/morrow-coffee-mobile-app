@@ -1,0 +1,319 @@
+
+/* =========================================
+   MORROW COFFEE - ORDER DETAIL
+========================================= */
+
+.order-detail-page {
+    padding: 28px;
+    color: #30251f;
+}
+
+/* PAGE HEADING */
+.detail-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.detail-heading h2 {
+    margin: 18px 0 8px;
+    font-size: 24px;
+    font-weight: 700;
+    color: #30251f;
+}
+
+.detail-heading p {
+    margin: 0;
+    color: #8b817b;
+    font-size: 13px;
+}
+
+.detail-heading p strong {
+    color: #49372d;
+}
+
+.back-link {
+    color: #795a46;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+/* STATUS */
+.order-status {
+    display: inline-block;
+    padding: 8px 13px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.status-pending {
+    background: #fff3d8;
+    color: #a36a00;
+}
+
+.status-confirmed {
+    background: #e3efff;
+    color: #2861a8;
+}
+
+.status-preparing {
+    background: #f0e7ff;
+    color: #7644a5;
+}
+
+.status-ready {
+    background: #ddf5e9;
+    color: #258052;
+}
+
+.status-completed {
+    background: #eceeed;
+    color: #58615d;
+}
+
+.status-cancelled {
+    background: #fde5e5;
+    color: #bd4444;
+}
+
+/* INFORMATION GRID */
+.detail-info-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 25px;
+}
+
+.detail-info-card {
+    padding: 21px;
+    background: #fff;
+    border: 1px solid #eee9e5;
+    border-radius: 13px;
+    box-shadow: 0 3px 12px rgba(48, 37, 31, 0.035);
+}
+
+.detail-info-card span {
+    display: block;
+    margin-bottom: 10px;
+    color: #918780;
+    font-size: 12px;
+}
+
+.detail-info-card strong {
+    display: block;
+    color: #30251f;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+/* DETAIL PANEL */
+.detail-panel {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #eee9e5;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(48, 37, 31, 0.035);
+}
+
+.detail-panel-header {
+    margin-bottom: 22px;
+}
+
+.detail-panel-header h3 {
+    margin: 0 0 6px;
+    color: #30251f;
+    font-size: 17px;
+}
+
+.detail-panel-header p {
+    margin: 0;
+    color: #918780;
+    font-size: 12px;
+}
+
+/* DETAIL TABLE */
+.detail-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.detail-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.detail-table th {
+    padding: 14px;
+    background: #f8f6f4;
+    color: #80756e;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+    border-bottom: 1px solid #eee9e5;
+}
+
+.detail-table td {
+    padding: 16px 14px;
+    color: #625750;
+    font-size: 13px;
+    border-bottom: 1px solid #f0ece9;
+}
+
+.detail-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.detail-table td strong {
+    color: #30251f;
+}
+
+.detail-empty {
+    padding: 35px !important;
+    text-align: center;
+    color: #99908a !important;
+}
+
+/* TOTAL */
+.detail-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-top: 22px;
+    padding: 20px;
+    background: #faf7f4;
+    border-radius: 10px;
+}
+
+.detail-total span {
+    color: #625750;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.detail-total strong {
+    color: #49372d;
+    font-size: 21px;
+    font-weight: 700;
+}
+
+
+/* FORM UBAH STATUS PESANAN */
+.status-update-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 20px 0 5px;
+}
+
+.status-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 220px;
+}
+
+.status-form-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #684126;
+}
+
+.status-form-group select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #ded2c5;
+    border-radius: 8px;
+    background: #fff;
+    color: #49301f;
+    font-size: 14px;
+    outline: none;
+}
+
+.status-form-group select:focus {
+    border-color: #9b673e;
+}
+
+.btn-update-status {
+    padding: 12px 22px;
+    border: none;
+    border-radius: 8px;
+    background: #684126;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.btn-update-status:hover {
+    background: #4e301c;
+}
+
+@media (max-width: 600px) {
+    .status-update-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .status-form-group {
+        min-width: 100%;
+    }
+
+    .btn-update-status {
+        width: 100%;
+    }
+}
+
+
+/* TABLET */
+@media (max-width: 1024px) {
+    .detail-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* MOBILE */
+@media (max-width: 768px) {
+    .order-detail-page {
+        padding: 16px;
+    }
+
+    .detail-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .detail-heading h2 {
+        font-size: 21px;
+    }
+
+    .detail-info-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .detail-info-card {
+        padding: 17px;
+    }
+
+    .detail-panel {
+        padding: 16px;
+    }
+
+    .detail-total {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

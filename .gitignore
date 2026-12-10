@@ -164,3 +164,39 @@ app.*.symbols
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
 
+# =====================================
+# MORROW COFFEE - BACKEND
+# =====================================
+
+# Composer and Node dependencies
+**/vendor/
+**/node_modules/
+
+# Environment variables
+**/.env
+**/.env.*
+!**/.env.example
+
+# Database credentials
+/morrow_api/db.php
+/morrow_admin/config/database.php
+
+# Firebase private credentials and test files
+/morrow_api/firebase/test_credentials.php
+/morrow_api/firebase/test_*.php
+**/*service-account*.json
+**/*service_account*.json
+
+# Private keys
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/key.properties
+
+# Database backups
+**/*.sql
+
+# Include Composer lock files
+!morrow_api/composer.lock
+!morrow_admin/composer.lock

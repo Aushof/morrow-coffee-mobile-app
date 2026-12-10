@@ -3,10 +3,17 @@
     <!-- Izin untuk menggunakan kamera saat scan QR -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Izin notifikasi Android 13 ke atas -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Izin koneksi internet -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:label="aplikasi_mobile"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "123507453113",
+    "project_id": "morrow-coffee",
+    "storage_bucket": "morrow-coffee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:123507453113:android:b5d44bb5bf21c2717abf68",
+        "android_client_info": {
+          "package_name": "com.example.aplikasi_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIewhDWiXE_rafdO5oF-5-rMpWEBUcSp4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
